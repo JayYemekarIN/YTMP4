@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>YT Downloader</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background-color: #f8f9fa; }
+        .card { box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
+        .thumbnail { width: 100%; max-width: 300px; border-radius: 10px; }
+        #resultArea { display: none; }
+    </style>
+</head>
+<body>
+
+<div class="container mt-5">
+    <div class="row justify-content-center">
+        <div class="col-md-8">
+            <div class="card p-4 text-center">
+                <h2 class="mb-4">YouTube Downloader</h2>
+                
+                <div class="input-group mb-3">
+                    <input type="text" id="urlInput" class="form-control" placeholder="Paste YouTube Link Here...">
+                    <button class="btn btn-danger" onclick="getVideoInfo()">Get Video</button>
+                </div>
+
+                <div id="loading" class="spinner-border text-danger mt-3" role="status" style="display: none;">
+                    <span class="visually-hidden">Loading...</span>
+                </div>
+
+                <div id="resultArea" class="mt-4">
+                    <h5 id="videoTitle" class="mb-3"></h5>
+                    <img id="videoThumb" src="" class="thumbnail mb-4" alt="Thumbnail">
+
+                    <ul class="nav nav-tabs" id="myTab" role="tablist">
+                        <li class="nav-item">
+                            <button class="nav-link active" id="video-tab" data-bs-toggle="tab" data-bs-target="#videoPane" type="button">Video</button>
+                        </li>
+                        <li class="nav-item">
+                            <button class="nav-link" id="audio-tab" data-bs-toggle="tab" data-bs-target="#audioPane" type="button">Audio</button>
+                        </li>
+                    </ul>
+
+                    <div class="tab-content mt-3" id="myTabContent">
+                        <div class="tab-pane fade show active" id="videoPane">
+                            <div class="list-group" id="videoList"></div>
+                        </div>
+                        <div class="tab-pane fade" id="audioPane">
+                            <div class="list-group" id="audioList"></div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+<script>
+    let currentUrl = '';
+    let currentTitle = '';
+
+    async function getVideoInfo() {
+        const url = document.getElementById('urlInput').value;
+        const loading = document.getElementById('loading');
+        const resultArea = document.getElementById('resultArea');
+        
+        if(!url) return alert("Please enter a URL");
+
+        // UI Reset
+        loading.style.display = 'block';
+        resultArea.style.display = 'none';
+        
+        try {
+            const res = await fetch(`/info?url=${encodeURIComponent(url)}`);
+            const data = await res.json();
+
+            if (data.error) throw new Error(data.error);
+
+            // Populate Data
+            currentUrl = url;
+            currentTitle = data.title;
+            document.getElementById('videoTitle').innerText = data.title;
+            document.getElementById('videoThumb').src = data.thumbnail;
+
+            // Render Video Options
+            const videoList = document.getElementById('videoList');
+            videoList.innerHTML = data.videos.map(v => `
+                <button onclick="download('${v.itag}', '${v.container}')" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
+                    <span>🎬 ${v.quality} (${v.container})</span>
+                    <span class="badge bg-primary rounded-pill">${v.size}</span>
+                </button>
+            `).join('');
+
+            // Render Audio Options
+            const audioList = document.getElementById('audioList');
+            audioList.innerHTML = data.audios.map(a => `
+                <button onclick="download('${a.itag}', '${a.container}')" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
+                    <span>🎵 ${a.bitrate} (${a.container})</span>
+                    <span class="badge bg-success rounded-pill">${a.size}</span>
+                </button>
+            `).join('');
+
+            loading.style.display = 'none';
+            resultArea.style.display = 'block';
+
+        } catch (err) {
+            loading.style.display = 'none';
+            alert("Error: " + err.message);
+        }
+    }
+
+    function download(itag, ext) {
+        // Trigger download by redirecting to the backend download route
+        window.location.href = `/download?url=${encodeURIComponent(currentUrl)}&itag=${itag}&title=${encodeURIComponent(currentTitle)}&ext=${ext}`;
+    }
+</script>
+
+</body>
+</html>
